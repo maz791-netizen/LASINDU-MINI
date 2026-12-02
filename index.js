@@ -1,108 +1,150 @@
+// LASINDU MINI
+// Programmer: Mazen Al-Zubair
+
 require('dotenv').config();
 
 const express = require('express');
-const axios = require('axios');
+
+const {
+    default: makeWASocket,
+    useMultiFileAuthState,
+    DisconnectReason,
+    Browsers
+} = require('@whiskeysockets/baileys');
+
+const {
+    mainMenu,
+    autoReply,
+    commandReply
+} = require('./commands');
 
 const app = express();
-
-app.use(express.json());
-
 const PORT = process.env.PORT || 3000;
 
-const VERIFY_TOKEN = process.env.VERIFY_TOKEN;
-const WHATSAPP_TOKEN = process.env.WHATSAPP_TOKEN;
-const PHONE_NUMBER_ID = process.env.PHONE_NUMBER_ID;
-const API_VERSION = process.env.GRAPH_API_VERSION;
-
-// التحقق من Webhook
-app.get('/webhook', (req, res) => {
-    const mode = req.query['hub.mode'];
-    const token = req.query['hub.verify_token'];
-    const challenge = req.query['hub.challenge'];
-
-    if (mode === 'subscribe' && token === VERIFY_TOKEN) {
-        console.log('Webhook Verified Successfully');
-        return res.status(200).send(challenge);
-    }
-
-    return res.sendStatus(403);
-});
-
-// استقبال رسائل واتساب
-app.post('/webhook', async (req, res) => {
-
-    res.sendStatus(200);
-
-    try {
-        const entry = req.body.entry || [];
-
-        for (const item of entry) {
-            for (const change of item.changes || []) {
-
-                const messages = change.value.messages || [];
-
-                for (const message of messages) {
-
-                    if (message.type !== 'text') continue;
-
-                    const sender = message.from;
-                    const text = message.text.body.trim();
-
-                    console.log('رسالة جديدة:', text);
-
-                    let reply;
-
-                    if (text === 'مرحبا' || text === 'السلام عليكم') {
-                        reply = 'وعليكم السلام ورحمة الله وبركاته 🌹\nأهلاً بك في LASINDU MINI 🤖';
-                    } else if (text === 'من أنت' || text === 'من انت') {
-                        reply = 'أنا LASINDU MINI، مساعدك الذكي 🤖';
-                    } else if (text === 'مساعدة') {
-                        reply = 'أهلاً بك في قائمة المساعدة:\n\n1- مرحبا\n2- من أنت\n3- الوقت\n4- القائمة';
-                    } else if (text === 'الوقت') {
-                        reply = `الوقت الحالي: ${new Date().toLocaleTimeString('ar')}`;
-                    } else if (text === 'القائمة') {
-                        reply = 'مرحباً بك في قائمة LASINDU MINI 📋';
-                    } else {
-                        reply = `وصلت رسالتك: ${text}\n\nأنا LASINDU MINI 🤖`;
-                    }
-
-                    await axios.post(
-                        `https://graph.facebook.com/${API_VERSION}/${PHONE_NUMBER_ID}/messages`,
-                        {
-                            messaging_product: 'whatsapp',
-                            recipient_type: 'individual',
-                            to: sender,
-                            type: 'text',
-                            text: {
-                                body: reply
-                            }
-                        },
-                        {
-                            headers: {
-                                Authorization: `Bearer ${WHATSAPP_TOKEN}`,
-                                'Content-Type': 'application/json'
-                            }
-                        }
-                    );
-
-                    console.log('تم إرسال الرد إلى:', sender);
-                }
-            }
-        }
-
-    } catch (error) {
-        console.error(
-            'خطأ:',
-            error.response?.data || error.message
-        );
-    }
-});
-
-// الصفحة الرئيسية
 app.get('/', (req, res) => {
     res.send('LASINDU MINI is running 🤖');
 });
 
+app.get('/health', (req, res) => {
+    res.json({ status: 'online' });
+});
+
 app.listen(PORT, () => {
     console.log(`LASINDU MINI running on port ${PORT}`);
+});
+
+async function startBot() {
+    const phoneNumber = (process.env.WA_PHONE_NUMBER || '')
+        .replace(/\D/g, '');
+
+    if (!phoneNumber) {
+        console.log('خطأ: أضف رقم واتساب في ملف .env');
+        return;
+    }
+
+    const { state, saveCreds } = await useMultiFileAuthState(
+        process.env.SESSION_DIR || './session'
+    );
+
+    const sock = makeWASocket({
+        auth: state,
+        browser: Browsers.ubuntu('Chrome'),
+        printQRInTerminal: false,
+        markOnlineOnConnect: false
+    });
+
+    let pairingRequested = false;
+
+    sock.ev.on('creds.update', saveCreds);
+
+    sock.ev.on('connection.update', async (update) => {
+        const { connection, lastDisconnect } = update;
+
+        if (connection === 'connecting') {
+            console.log('⏳ جاري الاتصال بواتساب...');
+        }
+
+        if (connection === 'open') {
+            console.log('✅ تم اتصال LASINDU MINI بواتساب!');
+        }
+
+        if (
+            !state.creds.registered &&
+            !pairingRequested &&
+            connection === 'connecting'
+        ) {
+            pairingRequested = true;
+
+            try {
+                await new Promise(resolve => setTimeout(resolve, 3000));
+
+                const code = await sock.requestPairingCode(phoneNumber);
+
+                console.log('\n================================');
+                console.log('🔐 رمز ربط LASINDU MINI:');
+                console.log(code);
+                console.log('================================\n');
+                console.log('أدخل الرمز من واتساب > الأجهزة المرتبطة.');
+            } catch (error) {
+                pairingRequested = false;
+                console.error('تعذر إنشاء رمز الربط:', error.message);
+            }
+        }
+
+        if (connection === 'close') {
+            const statusCode =
+                lastDisconnect?.error?.output?.statusCode;
+
+            if (statusCode !== DisconnectReason.loggedOut) {
+                console.log('⚠️ انقطع الاتصال، ستتم إعادة المحاولة...');
+                setTimeout(startBot, 3000);
+            } else {
+                console.log('تم تسجيل الخروج. احذف جلسة الربط وأعد الإعداد عند الحاجة.');
+            }
+        }
+    });
+
+    sock.ev.on('messages.upsert', async ({ messages, type }) => {
+        if (type !== 'notify') return;
+
+        for (const message of messages) {
+            if (!message.message || message.key.fromMe) continue;
+
+            const jid = message.key.remoteJid;
+
+            if (!jid || jid === 'status@broadcast') continue;
+
+            const content = message.message;
+
+            const text =
+                content.conversation ||
+                content.extendedTextMessage?.text ||
+                content.imageMessage?.caption ||
+                content.videoMessage?.caption ||
+                '';
+
+            if (!text.trim()) continue;
+
+            console.log('📩 رسالة جديدة:', text);
+
+            let reply = commandReply(text);
+
+            if (!reply) {
+                reply = autoReply(text);
+            }
+
+            if (reply) {
+                try {
+                    await sock.sendMessage(jid, { text: reply });
+                    console.log('✅ تم إرسال الرد.');
+                } catch (error) {
+                    console.error('خطأ في إرسال الرد:', error.message);
+                }
+            }
+        }
+    });
+}
+
+startBot().catch(error => {
+    console.error('خطأ في تشغيل البوت:', error);
 });
