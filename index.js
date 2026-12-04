@@ -59,13 +59,20 @@ async function startBot() {
     sock.ev.on('messages.upsert', async (m) => {
         const msg = m.messages[0];
         if (!msg.message) return; 
+
+        // --- فلتر الوقت لمنع التكرار ---
+        const timestamp = msg.messageTimestamp * 1000;
+        const timeDiff = Math.abs(Date.now() - timestamp);
         
-        const isMe = msg.key.fromMe; 
+        // إذا كانت الرسالة قديمة (أكثر من 5 ثوانٍ)، فهي غالباً رد أرسله البوت، فتجاهلها
+        if (timeDiff > 5000) return;
+
         let text = (msg.message.conversation || msg.message.extendedTextMessage?.text || "").toLowerCase().trim();
         const sender = msg.key.remoteJid;
         let reply = null;
 
-        if (!sender.endsWith('@g.us') && !text.startsWith('.') && !isMe) {
+        // --- الرد التلقائي (يعمل فقط إذا كنت لا تستخدم "مراسلة نفسك" وتجاهل الأوامر) ---
+        if (!sender.endsWith('@g.us') && !text.startsWith('.') && !msg.key.fromMe) {
             if (!autoReplyCache.has(sender)) {
                 reply = `╭━━〔 🤖 بوت مازن 〕━━╮\n┃ أهلاً بك! مازن غير متصل حالياً 📴\n┃ أو مشغول، لكن أنا هنا لخدمتك.\n┃ يمكنك ترك رسالتك وسيراها فور عودته 🤍\n╰━━━━━━━━━━━━━━━━━━━━━━╯`;
                 autoReplyCache.add(sender);
@@ -73,6 +80,7 @@ async function startBot() {
             }
         }
         
+        // --- الأوامر والردود ---
         else if (text.includes("مازن") || text.includes("يا مازن")) reply = getRandomReply(botReplies.mazen);
         else if (text.includes("صباح الخير") || text.includes("صباحو")) reply = getRandomReply(botReplies.greetings);
         else if (text.includes("مساء الخير")) reply = getRandomReply(botReplies.evening);
