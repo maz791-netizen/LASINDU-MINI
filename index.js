@@ -10,7 +10,6 @@ const fs = require('fs');
 const path = require('path');
 const http = require('http');
 const axios = require('axios');
-const AdmZip = require('adm-zip'); // أضفنا هذه المكتبة لفك الضغط
 
 const {
     default: makeWASocket,
@@ -28,15 +27,9 @@ const PHONE_NUMBER = (process.env.WA_PHONE_NUMBER || '').replace(/\D/g, '');
 const OWNER_NUMBER = (process.env.OWNER_NUMBER || PHONE_NUMBER).replace(/\D/g, '');
 const GROQ_API_KEY = process.env.GROQ_API_KEY || '';
 
-const SESSION_DIR = './new_session_1'; // اسم الجلسة
+// ✅ تم التعديل هنا: قراءة الجلسة من المجلد مباشرة
+const SESSION_DIR = './session'; 
 const ABSENCE_FILE = './absence-data.json';
-
-// فك ضغط الجلسة تلقائياً عند التشغيل
-try {
-    const zip = new AdmZip('lasindu_new.zip'); // اسم الملف الذي رفعته
-    zip.extractAllTo('./', true);
-    console.log('✅ تم فك ضغط الجلسة بنجاح');
-} catch (e) { console.log('⚠️ لم يتم العثور على ملف الجلسة أو أنه مفكوك مسبقاً'); }
 
 let sock;
 let pairingRequested = false;
@@ -324,7 +317,7 @@ async function handleCommand(text, jid) {
 }
 
 // ==========================================
-// تشغيل واتساب وطلب رمز الاقتران
+// تشغيل واتساب
 // ==========================================
 
 async function startBot() {
@@ -344,21 +337,6 @@ async function startBot() {
         const { connection, lastDisconnect } = update;
 
         if (connection === 'connecting') console.log('جاري الاتصال بواتساب...');
-
-        if (connection === 'connecting' && !state.creds.registered && PHONE_NUMBER && !pairingRequested) {
-            pairingRequested = true;
-            try {
-                console.log('جاري طلب رمز الاقتران...');
-                const code = await sock.requestPairingCode(PHONE_NUMBER);
-                console.log('================================');
-                console.log('رمز اقتران LASINDU MINI:');
-                console.log(code);
-                console.log('================================');
-            } catch (error) {
-                pairingRequested = false;
-                console.log('فشل طلب رمز الاقتران:', error.message);
-            }
-        }
 
         if (connection === 'open') console.log('تم الاتصال بواتساب بنجاح ✅');
 
