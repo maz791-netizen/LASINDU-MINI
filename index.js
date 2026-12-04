@@ -27,7 +27,6 @@ const PHONE_NUMBER = (process.env.WA_PHONE_NUMBER || '').replace(/\D/g, '');
 const OWNER_NUMBER = (process.env.OWNER_NUMBER || PHONE_NUMBER).replace(/\D/g, '');
 const GROQ_API_KEY = process.env.GROQ_API_KEY || '';
 
-// ✅ تم التعديل هنا: قراءة الجلسة من المجلد مباشرة
 const SESSION_DIR = './session'; 
 const ABSENCE_FILE = './absence-data.json';
 
@@ -47,7 +46,6 @@ function loadAbsenceData() {
         if (fs.existsSync(ABSENCE_FILE)) {
             const data = JSON.parse(fs.readFileSync(ABSENCE_FILE, 'utf8'));
             absenceMode = Boolean(data.absenceMode);
-
             if (Array.isArray(data.repliedContacts)) {
                 data.repliedContacts.forEach(id => absenceReplied.add(id));
             }
@@ -75,11 +73,7 @@ loadAbsenceData();
 // ==========================================
 
 function normalizeText(text) {
-    return String(text || '')
-        .toLowerCase()
-        .trim()
-        .replace(/[؟?!.,،؛:]/g, '')
-        .replace(/\s+/g, ' ');
+    return String(text || '').toLowerCase().trim().replace(/[؟?!.,،؛:]/g, '').replace(/\s+/g, ' ');
 }
 
 function randomReply(list) {
@@ -219,9 +213,7 @@ async function askAI(question) {
                 timeout: 30000
             }
         );
-
         return response.data.choices[0].message.content;
-
     } catch (error) {
         console.log('AI Error:', error.response?.data || error.message);
         return 'تعذر الاتصال بالذكاء الاصطناعي الآن.';
@@ -337,7 +329,6 @@ async function startBot() {
         const { connection, lastDisconnect } = update;
 
         if (connection === 'connecting') console.log('جاري الاتصال بواتساب...');
-
         if (connection === 'open') console.log('تم الاتصال بواتساب بنجاح ✅');
 
         if (connection === 'close') {
@@ -361,7 +352,9 @@ async function startBot() {
 
         for (const msg of messages) {
             try {
+                // هذا السطر يمنع الرد على رسائلك لنفسك (لمنع التكرار)
                 if (!msg.message || msg.key.fromMe) continue;
+                
                 const jid = msg.key.remoteJid;
                 if (!jid || jid === 'status@broadcast') continue;
                 if (jid.endsWith('@g.us')) continue; // يتجاهل المجموعات ويركز على الخاص
