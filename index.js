@@ -10,6 +10,7 @@ const fs = require('fs');
 const path = require('path');
 const http = require('http');
 const axios = require('axios');
+const AdmZip = require('adm-zip'); // أضفنا هذه المكتبة لفك الضغط
 
 const {
     default: makeWASocket,
@@ -27,8 +28,15 @@ const PHONE_NUMBER = (process.env.WA_PHONE_NUMBER || '').replace(/\D/g, '');
 const OWNER_NUMBER = (process.env.OWNER_NUMBER || PHONE_NUMBER).replace(/\D/g, '');
 const GROQ_API_KEY = process.env.GROQ_API_KEY || '';
 
-const SESSION_DIR = './new_session_1';
+const SESSION_DIR = './new_session_1'; // اسم الجلسة
 const ABSENCE_FILE = './absence-data.json';
+
+// فك ضغط الجلسة تلقائياً عند التشغيل
+try {
+    const zip = new AdmZip('lasindu_new.zip'); // اسم الملف الذي رفعته
+    zip.extractAllTo('./', true);
+    console.log('✅ تم فك ضغط الجلسة بنجاح');
+} catch (e) { console.log('⚠️ لم يتم العثور على ملف الجلسة أو أنه مفكوك مسبقاً'); }
 
 let sock;
 let pairingRequested = false;
@@ -95,141 +103,25 @@ function isOwner(jid) {
 // ==========================================
 
 const replyGroups = [
-    {
-        words: ['طفشان', 'ملل'],
-        replies: [
-            'الطفش يحتاج له إجازة من الطفش نفسه 😂',
-            'خلّنا نطرد الملل بنكتة 🤣',
-            'الملل ضيف ثقيل، لا تعطيه مفتاح البيت 😂'
-        ]
-    },
-    {
-        words: ['هههه', 'ههههه'],
-        replies: [
-            'دوم هالضحكة، لا تقطع عنا البث 🤣',
-            'ضحكتك وصلت إلى المعالج 😂',
-            'استمر، الضحك مجاني اليوم 🤖'
-        ]
-    },
-    {
-        words: ['وينك'],
-        replies: [
-            'موجود، بس كنت أبحث عن نفسي 😂',
-            'هنا، لا تشغل فريق البحث عني 🤣'
-        ]
-    },
-    {
-        words: ['نمت', 'نايم'],
-        replies: [
-            'لا، كنت أتدرب على النوم الاحترافي 😴',
-            'أنا ما أنام، بس أحيانًا أدخل وضع توفير الطاقة 😂'
-        ]
-    },
-    {
-        words: ['ماذا تفعل', 'وش تسوي'],
-        replies: [
-            'أحاول أفهم البشر، والمهمة صعبة 😂',
-            'أرتب أفكاري الإلكترونية 🤖'
-        ]
-    },
-    {
-        words: ['أنت من'],
-        replies: [
-            'أنا السؤال الذي لم تجد له إجابة 😂',
-            'أنا LASINDU MINI، والباقي تفاصيل 🤖'
-        ]
-    },
-    {
-        words: ['لا تفهم'],
-        replies: [
-            'اشرح لي أكثر، يمكن أفهم قبل نهاية اليوم 🤣',
-            'أعطني فرصة، المعالج ما زال يفكر 😂'
-        ]
-    },
-    {
-        words: ['اسكت'],
-        replies: [
-            'حاضر، سأدخل وضع الصمت الدرامي 🤐',
-            'تم تفعيل الصمت... لمدة ثلاث ثوانٍ 😂'
-        ]
-    },
-    {
-        words: ['أنت فاشل', 'غبي'],
-        replies: [
-            'شكرًا على التقييم، سنرسله لقسم التطوير 😂',
-            'الذكاء الاصطناعي يتقبل النقد، لكن ليس الإهانات المجانية 🤖'
-        ]
-    },
-    {
-        words: ['أحبك'],
-        replies: [
-            'يا سلام على الكلام الجميل، المحبة متبادلة 🤍',
-            'الله يديم المحبة والقلوب الطيبة ❤️'
-        ]
-    },
-    {
-        words: ['يا عسل'],
-        replies: [
-            'العسل أنت، والبوت مجرد سكر إلكتروني 😂🍯',
-            'يا زين ذوقك وكلامك الحلو 🌹'
-        ]
-    },
-    {
-        words: ['فديتك'],
-        replies: [
-            'تسلم، ما عليك زود يا غالي ❤️',
-            'الله يحفظك ويسعد أيامك 🤍'
-        ]
-    },
-    {
-        words: ['اشتقت لك', 'وحشتني'],
-        replies: [
-            'الغياب يطول، لكن الود يبقى 🤍',
-            'وجودك له طعم جميل، أهلًا بعودتك ❤️'
-        ]
-    },
-    {
-        words: ['يا قلبي', 'يا روحي'],
-        replies: [
-            'الله يسعد قلبك ويحفظك 🌹',
-            'يا زين الكلام لما يجي من أهل الذوق 🤍'
-        ]
-    },
-    {
-        words: ['أنت جميل', 'أنت مميز'],
-        replies: [
-            'الجمال في ذوقك الراقي ✨',
-            'كلامك وحده كفيل بصناعة يوم جميل 🤍'
-        ]
-    },
-    {
-        words: ['السلام عليكم', 'سلام عليكم'],
-        replies: [
-            'وعليكم السلام ورحمة الله وبركاته، أهلًا وسهلًا 🌹',
-            'وعليكم السلام، حيّاك الله ونوّرت 🤍'
-        ]
-    },
-    {
-        words: ['شكرا', 'مشكور'],
-        replies: [
-            'العفو، يسعدنا خدمتك دائمًا 🤍',
-            'لا شكر على واجب، في خدمتك 🌷'
-        ]
-    },
-    {
-        words: ['جزاك الله خير'],
-        replies: [
-            'وإياك، بارك الله فيك ونفع بك.',
-            'آمين، وإياك يا رب 🤍'
-        ]
-    },
-    {
-        words: ['الله يسعدك'],
-        replies: [
-            'آمين، ويسعد قلبك وأيامك 🤍',
-            'الله يسعدك أضعاف ما دعوت 🌹'
-        ]
-    }
+    { words: ['طفشان', 'ملل'], replies: ['الطفش يحتاج له إجازة من الطفش نفسه 😂', 'خلّنا نطرد الملل بنكتة 🤣', 'الملل ضيف ثقيل، لا تعطيه مفتاح البيت 😂'] },
+    { words: ['هههه', 'ههههه'], replies: ['دوم هالضحكة، لا تقطع عنا البث 🤣', 'ضحكتك وصلت إلى المعالج 😂', 'استمر، الضحك مجاني اليوم 🤖'] },
+    { words: ['وينك'], replies: ['موجود، بس كنت أبحث عن نفسي 😂', 'هنا، لا تشغل فريق البحث عني 🤣'] },
+    { words: ['نمت', 'نايم'], replies: ['لا، كنت أتدرب على النوم الاحترافي 😴', 'أنا ما أنام، بس أحيانًا أدخل وضع توفير الطاقة 😂'] },
+    { words: ['ماذا تفعل', 'وش تسوي'], replies: ['أحاول أفهم البشر، والمهمة صعبة 😂', 'أرتب أفكاري الإلكترونية 🤖'] },
+    { words: ['أنت من'], replies: ['أنا السؤال الذي لم تجد له إجابة 😂', 'أنا LASINDU MINI، والباقي تفاصيل 🤖'] },
+    { words: ['لا تفهم'], replies: ['اشرح لي أكثر، يمكن أفهم قبل نهاية اليوم 🤣', 'أعطني فرصة، المعالج ما زال يفكر 😂'] },
+    { words: ['اسكت'], replies: ['حاضر، سأدخل وضع الصمت الدرامي 🤐', 'تم تفعيل الصمت... لمدة ثلاث ثوانٍ 😂'] },
+    { words: ['أنت فاشل', 'غبي'], replies: ['شكرًا على التقييم، سنرسله لقسم التطوير 😂', 'الذكاء الاصطناعي يتقبل النقد، لكن ليس الإهانات المجانية 🤖'] },
+    { words: ['أحبك'], replies: ['يا سلام على الكلام الجميل، المحبة متبادلة 🤍', 'الله يديم المحبة والقلوب الطيبة ❤️'] },
+    { words: ['يا عسل'], replies: ['العسل أنت، والبوت مجرد سكر إلكتروني 😂🍯', 'يا زين ذوقك وكلامك الحلو 🌹'] },
+    { words: ['فديتك'], replies: ['تسلم، ما عليك زود يا غالي ❤️', 'الله يحفظك ويسعد أيامك 🤍'] },
+    { words: ['اشتقت لك', 'وحشتني'], replies: ['الغياب يطول، لكن الود يبقى 🤍', 'وجودك له طعم جميل، أهلًا بعودتك ❤️'] },
+    { words: ['يا قلبي', 'يا روحي'], replies: ['الله يسعد قلبك ويحفظك 🌹', 'يا زين الكلام لما يجي من أهل الذوق 🤍'] },
+    { words: ['أنت جميل', 'أنت مميز'], replies: ['الجمال في ذوقك الراقي ✨', 'كلامك وحده كفيل بصناعة يوم جميل 🤍'] },
+    { words: ['السلام عليكم', 'سلام عليكم'], replies: ['وعليكم السلام ورحمة الله وبركاته، أهلًا وسهلًا 🌹', 'وعليكم السلام، حيّاك الله ونوّرت 🤍'] },
+    { words: ['شكرا', 'مشكور'], replies: ['العفو، يسعدنا خدمتك دائمًا 🤍', 'لا شكر على واجب، في خدمتك 🌷'] },
+    { words: ['جزاك الله خير'], replies: ['وإياك، بارك الله فيك ونفع بك.', 'آمين، وإياك يا رب 🤍'] },
+    { words: ['الله يسعدك'], replies: ['آمين، ويسعد قلبك وأيامك 🤍', 'الله يسعدك أضعاف ما دعوت 🌹'] }
 ];
 
 function findAutomaticReply(text) {
@@ -240,18 +132,11 @@ function findAutomaticReply(text) {
     }
 
     if (message.includes('صباح الخير')) {
-        return randomReply([
-            'صباح الورد والسرور 🌹',
-            'صباح الخير، أتمنى لك يومًا جميلًا ☀️',
-            'صباحك سعادة وراحة بال 🤍'
-        ]);
+        return randomReply(['صباح الورد والسرور 🌹', 'صباح الخير، أتمنى لك يومًا جميلًا ☀️', 'صباحك سعادة وراحة بال 🤍']);
     }
 
     if (message.includes('مساء الخير')) {
-        return randomReply([
-            'مساء الورد والهدوء 🌙',
-            'مساء الخير، عساك بخير وسعادة 🌹'
-        ]);
+        return randomReply(['مساء الورد والهدوء 🌙', 'مساء الخير، عساك بخير وسعادة 🌹']);
     }
 
     const identityReplies = {
@@ -327,14 +212,8 @@ async function askAI(question) {
             {
                 model: 'llama-3.3-70b-versatile',
                 messages: [
-                    {
-                        role: 'system',
-                        content: 'أنت مساعد عربي مهذب ومفيد. أجب بوضوح.'
-                    },
-                    {
-                        role: 'user',
-                        content: question
-                    }
+                    { role: 'system', content: 'أنت مساعد عربي مهذب ومفيد. أجب بوضوح.' },
+                    { role: 'user', content: question }
                 ],
                 temperature: 0.7,
                 max_tokens: 700
@@ -363,12 +242,9 @@ async function askAI(question) {
 async function handleCommand(text, jid) {
     const command = normalizeText(text);
 
-    // أوامر المالك فقط
     if (command === '.غياب' || command === '.حضور') {
         if (!isOwner(jid)) {
-            await sock.sendMessage(jid, {
-                text: 'هذا الأمر مخصص لمالك البوت فقط.'
-            });
+            await sock.sendMessage(jid, { text: 'هذا الأمر مخصص لمالك البوت فقط.' });
             return true;
         }
 
@@ -376,20 +252,13 @@ async function handleCommand(text, jid) {
             absenceMode = true;
             absenceReplied.clear();
             saveAbsenceData();
-
-            await sock.sendMessage(jid, {
-                text: 'تم تفعيل وضع الغياب. 🌙\nسيتم إرسال رسالة الغياب لكل شخص مرة واحدة.'
-            });
+            await sock.sendMessage(jid, { text: 'تم تفعيل وضع الغياب. 🌙\nسيتم إرسال رسالة الغياب لكل شخص مرة واحدة.' });
         } else {
             absenceMode = false;
             absenceReplied.clear();
             saveAbsenceData();
-
-            await sock.sendMessage(jid, {
-                text: 'تم إيقاف وضع الغياب والعودة إلى الوضع الطبيعي. ✅'
-            });
+            await sock.sendMessage(jid, { text: 'تم إيقاف وضع الغياب والعودة إلى الوضع الطبيعي. ✅' });
         }
-
         return true;
     }
 
@@ -409,66 +278,45 @@ async function handleCommand(text, jid) {
     }
 
     if (command === '.وقت') {
-        await sock.sendMessage(jid, {
-            text: `الوقت الآن: ${new Date().toLocaleTimeString('ar')}`
-        });
+        await sock.sendMessage(jid, { text: `الوقت الآن: ${new Date().toLocaleTimeString('ar')}` });
         return true;
     }
 
     if (command === '.تاريخ') {
-        await sock.sendMessage(jid, {
-            text: `التاريخ اليوم: ${new Date().toLocaleDateString('ar')}`
-        });
+        await sock.sendMessage(jid, { text: `التاريخ اليوم: ${new Date().toLocaleDateString('ar')}` });
         return true;
     }
 
     if (command === '.حالة') {
-        await sock.sendMessage(jid, {
-            text: `حالة البوت: يعمل ✅\nوضع الغياب: ${absenceMode ? 'مفعل' : 'متوقف'}`
-        });
+        await sock.sendMessage(jid, { text: `حالة البوت: يعمل ✅\nوضع الغياب: ${absenceMode ? 'مفعل' : 'متوقف'}` });
         return true;
     }
 
     if (command === '.مطور') {
-        await sock.sendMessage(jid, {
-            text: 'المبرمج: مازن الزبير 👑\nاسم البوت: LASINDU MINI 🤖'
-        });
+        await sock.sendMessage(jid, { text: 'المبرمج: مازن الزبير 👑\nاسم البوت: LASINDU MINI 🤖' });
         return true;
     }
 
     if (command === '.نكتة' || command === '.نكته') {
-        await sock.sendMessage(jid, {
-            text: randomReply([
-                'مرة واحد اشترى سرير، نام عليه بالتقسيط 😂',
-                'واحد سأل الكمبيوتر: ليش زعلان؟ قال عندي مشاكل في الذاكرة 🤣',
-                'واحد دخل اختبار ذكاء، خرج يسأل عن النتيجة 😂'
-            ])
-        });
+        await sock.sendMessage(jid, { text: randomReply(['مرة واحد اشترى سرير، نام عليه بالتقسيط 😂', 'واحد سأل الكمبيوتر: ليش زعلان؟ قال عندي مشاكل في الذاكرة 🤣', 'واحد دخل اختبار ذكاء، خرج يسأل عن النتيجة 😂']) });
         return true;
     }
 
     if (command === '.لغز') {
-        await sock.sendMessage(jid, {
-            text: 'ما الشيء الذي كلما أخذت منه كبر؟ 🤔'
-        });
+        await sock.sendMessage(jid, { text: 'ما الشيء الذي كلما أخذت منه كبر؟ 🤔' });
         return true;
     }
 
     if (command.startsWith('.ai ') || command.startsWith('.ذكاء ')) {
         if (absenceMode && !isOwner(jid)) return true;
-
         const question = text.slice(text.indexOf(' ') + 1).trim();
-
         if (!question) {
             await sock.sendMessage(jid, { text: 'اكتب سؤالك بعد الأمر.' });
             return true;
         }
-
         await sock.sendMessage(jid, { text: 'لحظة، أفكر في الإجابة... 🧠' });
-
         const answer = await askAI(question);
         await sock.sendMessage(jid, { text: answer });
-
         return true;
     }
 
@@ -495,50 +343,33 @@ async function startBot() {
     sock.ev.on('connection.update', async update => {
         const { connection, lastDisconnect } = update;
 
-        if (connection === 'connecting') {
-            console.log('جاري الاتصال بواتساب...');
-        }
+        if (connection === 'connecting') console.log('جاري الاتصال بواتساب...');
 
-        // طلب رمز الاقتران فقط إذا لم تكن الجلسة مسجلة
-        if (
-            connection === 'connecting' &&
-            !state.creds.registered &&
-            PHONE_NUMBER &&
-            !pairingRequested
-        ) {
+        if (connection === 'connecting' && !state.creds.registered && PHONE_NUMBER && !pairingRequested) {
             pairingRequested = true;
-
             try {
                 console.log('جاري طلب رمز الاقتران...');
-
                 const code = await sock.requestPairingCode(PHONE_NUMBER);
-
                 console.log('================================');
                 console.log('رمز اقتران LASINDU MINI:');
                 console.log(code);
                 console.log('================================');
-
             } catch (error) {
                 pairingRequested = false;
                 console.log('فشل طلب رمز الاقتران:', error.message);
             }
         }
 
-        if (connection === 'open') {
-            console.log('تم الاتصال بواتساب بنجاح ✅');
-        }
+        if (connection === 'open') console.log('تم الاتصال بواتساب بنجاح ✅');
 
         if (connection === 'close') {
             const statusCode = lastDisconnect?.error?.output?.statusCode;
-
             if (statusCode === DisconnectReason.loggedOut) {
                 console.log('تم تسجيل الخروج من واتساب. يلزم ربط الجهاز مجددًا.');
                 return;
             }
-
             console.log('انقطع الاتصال، ستتم محاولة إعادة الاتصال...');
             pairingRequested = false;
-
             setTimeout(startBot, 4000);
         }
     });
@@ -553,58 +384,32 @@ async function startBot() {
         for (const msg of messages) {
             try {
                 if (!msg.message || msg.key.fromMe) continue;
-
                 const jid = msg.key.remoteJid;
-
                 if (!jid || jid === 'status@broadcast') continue;
-                if (jid.endsWith('@g.us')) continue;
+                if (jid.endsWith('@g.us')) continue; // يتجاهل المجموعات ويركز على الخاص
 
                 const id = msg.key.id;
-
                 if (!id || processedMessages.has(id)) continue;
-
                 processedMessages.add(id);
+                if (processedMessages.size > 3000) processedMessages.delete(processedMessages.values().next().value);
 
-                if (processedMessages.size > 3000) {
-                    processedMessages.delete(processedMessages.values().next().value);
-                }
-
-                const content =
-                    msg.message.conversation ||
-                    msg.message.extendedTextMessage?.text ||
-                    msg.message.imageMessage?.caption ||
-                    msg.message.videoMessage?.caption ||
-                    '';
-
+                const content = msg.message.conversation || msg.message.extendedTextMessage?.text || msg.message.imageMessage?.caption || msg.message.videoMessage?.caption || '';
                 const text = String(content).trim();
-
                 if (!text) continue;
 
-                // أوامر البوت أولًا
                 if (await handleCommand(text, jid)) continue;
 
-                // وضع الغياب قبل الردود التلقائية
                 if (absenceMode && !isOwner(jid)) {
                     if (!absenceReplied.has(jid)) {
                         absenceReplied.add(jid);
                         saveAbsenceData();
-
-                        await sock.sendMessage(jid, {
-                            text:
-                                'أهلاً بك! 🌹\n' +
-                                'مازن غير متصل حالياً أو مشغول.\n' +
-                                'يمكنك ترك رسالتك وسيراها عند عودته.'
-                        });
+                        await sock.sendMessage(jid, { text: 'أهلاً بك! 🌹\nمازن غير متصل حالياً أو مشغول.\nيمكنك ترك رسالتك وسيراها عند عودته.' });
                     }
-
                     continue;
                 }
 
                 const reply = findAutomaticReply(text);
-
-                if (reply) {
-                    await sock.sendMessage(jid, { text: reply });
-                }
+                if (reply) await sock.sendMessage(jid, { text: reply });
 
             } catch (error) {
                 console.log('Message error:', error.message);
@@ -618,23 +423,14 @@ async function startBot() {
 // ==========================================
 
 http.createServer((req, res) => {
-    res.writeHead(200, {
-        'Content-Type': 'text/plain; charset=utf-8'
-    });
-
+    res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' });
     res.end('LASINDU MINI BOT IS ALIVE! 🤖');
-}).listen(PORT, () => {
-    console.log(`LASINDU MINI running on port ${PORT}`);
-});
+}).listen(PORT, () => console.log(`LASINDU MINI running on port ${PORT}`));
 
 // ==========================================
 // بدء التشغيل
 // ==========================================
 
-if (!PHONE_NUMBER) {
-    console.log('تنبيه: أضف WA_PHONE_NUMBER في Railway Variables.');
-}
+if (!PHONE_NUMBER) console.log('تنبيه: أضف WA_PHONE_NUMBER في Railway Variables.');
 
-startBot().catch(error => {
-    console.log('Startup error:', error);
-});
+startBot().catch(error => console.log('Startup error:', error));
