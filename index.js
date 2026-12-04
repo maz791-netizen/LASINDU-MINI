@@ -1,150 +1,90 @@
-// LASINDU MINI
-// Programmer: Mazen Al-Zubair
+const { default: makeWASocket, useMultiFileAuthState, DisconnectReason, Browsers, delay } = require('@whiskeysockets/baileys');
+const axios = require('axios');
+const http = require('http');
 
-require('dotenv').config();
+const GROQ_API_KEY = process.env.GROQ_API_KEY; 
+const phoneNumber = "967784693919"; 
 
-const express = require('express');
+const botReplies = {
+    greetings: ["صباح النور والسرور ☀️", "صباح العسل 😂", "صباح الورد 🌹"],
+    evening: ["مساء الورد 🌹", "مساء النور ✨", "مساء السعادة 😂"],
+    romantic: ["فداك الكلام الحلو ❤️", "قلبك بخير 🤍", "يا سلام على الكلام العسل 🌹"],
+    sarcastic: ["أبحث عن معنى الحياة 😂", "أراقب كمية الفضول 🤣"],
+    mazen: ["تفضل يا عزيزي أمر تدلل، أخوك المبرمج مازن تحت خدمتك 🤍✨", "يا هلا بمازن، صاحب البوت الأسطوري! 👑"],
+    hello: ["أهلاً وسهلاً 🌹", "هلا والله ومليون غلا ✨", "أهلاً بك، نورت المكان 🤍"],
+    bye: ["في أمان الله 🤍", "إلى اللقاء ✨", "مع السلامة يا غالي 👋"]
+};
 
-const {
-    default: makeWASocket,
-    useMultiFileAuthState,
-    DisconnectReason,
-    Browsers
-} = require('@whiskeysockets/baileys');
+const getRandomReply = (array) => array[Math.floor(Math.random() * array.length)];
+const jokes = ["مرة واحد اشترى كتاب 'كيف تصبح غنياً'... دفعه لصاحبه 😂", "واحد راح للطبيب قاله: كل ما آكل موز يطلع لي في راسي! قاله: جرب تاكله من فمك 🤣"];
 
-const {
-    mainMenu,
-    autoReply,
-    commandReply
-} = require('./commands');
-
-const app = express();
-const PORT = process.env.PORT || 3000;
-
-app.get('/', (req, res) => {
-    res.send('LASINDU MINI is running 🤖');
-});
-
-app.get('/health', (req, res) => {
-    res.json({ status: 'online' });
-});
-
-app.listen(PORT, () => {
-    console.log(`LASINDU MINI running on port ${PORT}`);
-});
+http.createServer((req, res) => { res.write("LASINDU MINI BOT IS ALIVE!"); res.end(); }).listen(process.env.PORT || 3000, () => { console.log("🌐 Web server is running."); });
 
 async function startBot() {
-    const phoneNumber = (process.env.WA_PHONE_NUMBER || '')
-        .replace(/\D/g, '');
-
-    if (!phoneNumber) {
-        console.log('خطأ: أضف رقم واتساب في ملف .env');
-        return;
-    }
-
-    const { state, saveCreds } = await useMultiFileAuthState(
-        process.env.SESSION_DIR || './session'
-    );
-
-    const sock = makeWASocket({
-        auth: state,
-        browser: Browsers.ubuntu('Chrome'),
-        printQRInTerminal: false,
-        markOnlineOnConnect: false
-    });
-
-    let pairingRequested = false;
+    const { state, saveCreds } = await useMultiFileAuthState('session');
+    const sock = makeWASocket({ auth: state, printQRInTerminal: false, browser: Browsers.ubuntu("Chrome"), connectTimeoutMs: 60000, defaultQueryTimeoutMs: 0 });
 
     sock.ev.on('creds.update', saveCreds);
 
     sock.ev.on('connection.update', async (update) => {
         const { connection, lastDisconnect } = update;
-
-        if (connection === 'connecting') {
-            console.log('⏳ جاري الاتصال بواتساب...');
-        }
-
-        if (connection === 'open') {
-            console.log('✅ تم اتصال LASINDU MINI بواتساب!');
-        }
-
-        if (
-            !state.creds.registered &&
-            !pairingRequested &&
-            connection === 'connecting'
-        ) {
-            pairingRequested = true;
-
-            try {
-                await new Promise(resolve => setTimeout(resolve, 3000));
-
-                const code = await sock.requestPairingCode(phoneNumber);
-
-                console.log('\n================================');
-                console.log('🔐 رمز ربط LASINDU MINI:');
-                console.log(code);
-                console.log('================================\n');
-                console.log('أدخل الرمز من واتساب > الأجهزة المرتبطة.');
-            } catch (error) {
-                pairingRequested = false;
-                console.error('تعذر إنشاء رمز الربط:', error.message);
-            }
-        }
-
         if (connection === 'close') {
-            const statusCode =
-                lastDisconnect?.error?.output?.statusCode;
-
-            if (statusCode !== DisconnectReason.loggedOut) {
-                console.log('⚠️ انقطع الاتصال، ستتم إعادة المحاولة...');
-                setTimeout(startBot, 3000);
-            } else {
-                console.log('تم تسجيل الخروج. احذف جلسة الربط وأعد الإعداد عند الحاجة.');
-            }
+            const shouldReconnect = lastDisconnect?.error?.output?.statusCode !== DisconnectReason.loggedOut;
+            if (shouldReconnect) setTimeout(() => startBot(), 5000);
+        } else if (connection === 'open') {
+            console.log('✅ البوت متصل الآن ويعمل!');
+        }
+        
+        if (!sock.authState.creds.registered && connection === 'connecting') {
+            await delay(8000);
+            try {
+                const code = await sock.requestPairingCode(phoneNumber);
+                console.log(`\n╭━━〔 🔑 رمز الاقتران: ${code.match(/.{1,4}/g).join('-')} 〕━━╮\n`);
+            } catch (error) { console.log('❌ خطأ في طلب الرمز'); }
         }
     });
 
-    sock.ev.on('messages.upsert', async ({ messages, type }) => {
-        if (type !== 'notify') return;
+    sock.ev.on('messages.upsert', async (m) => {
+        const msg = m.messages[0];
+        if (!msg.message || msg.key.fromMe) return;
+        
+        let text = (msg.message.conversation || msg.message.extendedTextMessage?.text || "").toLowerCase().trim();
+        const sender = msg.key.remoteJid;
+        let reply = null;
 
-        for (const message of messages) {
-            if (!message.message || message.key.fromMe) continue;
+        if (!sender.endsWith('@g.us') && !text.startsWith('.')) {
+            reply = `╭━━〔 🤖 بوت مازن 〕━━╮\n┃ أهلاً بك! مازن غير متصل حالياً 📴\n┃ أو مشغول، لكن أنا هنا لخدمتك.\n┃ يمكنك ترك رسالتك وسيراها فور عودته 🤍\n╰━━━━━━━━━━━━━━━━━━━━━━╯`;
+        }
+        else if (text.includes("مازن") || text.includes("يا مازن")) reply = getRandomReply(botReplies.mazen);
+        else if (text.includes("صباح الخير") || text.includes("صباحو")) reply = getRandomReply(botReplies.greetings);
+        else if (text.includes("مساء الخير")) reply = getRandomReply(botReplies.evening);
+        else if (text.includes("فديتك") || text.includes("أحبك") || text.includes("حبيبي")) reply = getRandomReply(botReplies.romantic);
+        else if (text.includes("كيفك") || text.includes("كيف حالك") || text.includes("الو") || text.includes("هلا") || text.includes("السلام عليكم")) reply = getRandomReply(botReplies.hello);
+        else if (text.includes("مع السلامة") || text.includes("باي") || text.includes("تصبح على خير")) reply = getRandomReply(botReplies.bye);
+        else if (text.includes("من أنت")) reply = getRandomReply(botReplies.sarcastic);
+        else if (text === '.نكتة' || text === '.نكته') reply = getRandomReply(jokes);
 
-            const jid = message.key.remoteJid;
-
-            if (!jid || jid === 'status@broadcast') continue;
-
-            const content = message.message;
-
-            const text =
-                content.conversation ||
-                content.extendedTextMessage?.text ||
-                content.imageMessage?.caption ||
-                content.videoMessage?.caption ||
-                '';
-
-            if (!text.trim()) continue;
-
-            console.log('📩 رسالة جديدة:', text);
-
-            let reply = commandReply(text);
-
-            if (!reply) {
-                reply = autoReply(text);
-            }
-
-            if (reply) {
+        else if (text.startsWith('.ai ') || text.startsWith('.ذكاء ')) {
+            const prompt = text.slice(4).trim();
+            if (!prompt) reply = '🧠 يرجى كتابة سؤالك.';
+            else {
                 try {
-                    await sock.sendMessage(jid, { text: reply });
-                    console.log('✅ تم إرسال الرد.');
-                } catch (error) {
-                    console.error('خطأ في إرسال الرد:', error.message);
-                }
+                    await sock.sendMessage(sender, { text: '⏳ جاري التفكير...' }, { quoted: msg });
+                    const response = await axios.post('https://api.groq.com/openai/v1/chat/completions', {
+                        model: "llama3-8b-8192",
+                        messages: [{ role: "system", content: "أنت بوت ذكي اسمك LASINDU MINI، مبرمجك مازن الزبير. أجب بالعربية بأسلوب مفيد ومرح." }, { role: "user", content: prompt }]
+                    }, { headers: { 'Authorization': `Bearer ${GROQ_API_KEY}`, 'Content-Type': 'application/json' } });
+                    reply = `🤖 *LASINDU MINI AI:*\n\n${response.data.choices[0].message.content}`;
+                } catch (error) { reply = '❌ خطأ في الاتصال بالذكاء الاصطناعي.'; }
             }
         }
+
+        else if (text === '.القائمة' || text === '.menu' || text === '.اوامر') {
+            reply = `╭─────♡◉◉◉♡─────⌬\n💖 Hello...! 🌸\n🌷 Welcome to LASINDU MINI Menu ✨\n╰─────♡◉◉◉♡─────⌬\n\n🔰 Prefix: [ . ]\n\n① 🛠️ System\n② 🎮 Fun & AI\n③ 💬 Auto Reply\n\n(اكتب رقم القسم لعرضه)`;
+        }
+
+        if (reply) await sock.sendMessage(sender, { text: reply }, { quoted: msg });
     });
 }
 
-startBot().catch(error => {
-    console.error('خطأ في تشغيل البوت:', error);
-});
+startBot();
