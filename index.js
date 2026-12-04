@@ -27,7 +27,7 @@ const PHONE_NUMBER = (process.env.WA_PHONE_NUMBER || '').replace(/\D/g, '');
 const OWNER_NUMBER = (process.env.OWNER_NUMBER || PHONE_NUMBER).replace(/\D/g, '');
 const GROQ_API_KEY = process.env.GROQ_API_KEY || '';
 
-const SESSION_DIR = './session';
+const const SESSION_DIR = './new_session_1';
 const ABSENCE_FILE = './absence-data.json';
 
 let sock;
